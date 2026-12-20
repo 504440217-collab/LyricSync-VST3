@@ -68,7 +68,7 @@ namespace PlatformText
             return text;
 
         const auto* utf8 = text.toRawUTF8();
-        const int bytes = text.getNumBytesAsUTF8();
+        const int bytes = static_cast<int> (text.getNumBytesAsUTF8());
 
         CFStringRef src = CFStringCreateWithBytes (nullptr,
             reinterpret_cast<const UInt8*> (utf8), bytes,

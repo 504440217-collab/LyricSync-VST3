@@ -95,7 +95,8 @@ private:
  */
 class LyricSyncEditor : public juce::AudioProcessorEditor,
                         private juce::Timer,
-                        public  juce::MouseListener,          // 接住提示词的点击
+                        // 注：Component 已经继承 MouseListener，不能再显式多继承一遍：
+                        // MSVC 容忍菱形继承，Clang 会把 addMouseListener(this) 判成 ambiguous
                         public  juce::FileDragAndDropTarget,
                         private juce::Button::Listener,
                         private juce::Slider::Listener,
