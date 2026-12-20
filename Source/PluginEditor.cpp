@@ -13,21 +13,32 @@
 
 #if JUCE_WINDOWS
  #include <windows.h>
+#elif JUCE_MAC
+ #include "PlatformText.h"
 #endif
 
 namespace
 {
     const char* const kVersion = "2.6.15";
 
-    // 常见字体（Windows 自带或系统常见），显示名直接用字体名，跨语言一致。
+    // 常见字体（系统自带或系统常见），显示名直接用字体名，跨语言一致。
     // 只放含汉字的字体：以前放了 Segoe UI / Arial，选中后所有中文变成方块，
     // 干脆换成两个中文手写体，界面和歌词都一定有字形。
+    // Windows 保留原列表；macOS 换成本机自带的简体中文字体。
+   #if JUCE_MAC
+    const char* const kFontNames[] =
+    {
+        "PingFang SC", "Hiragino Sans GB", "Heiti SC", "Songti SC",
+        "Kaiti SC", "Yuanti SC", "STFangsong", "Baoli SC"
+    };
+    const char* const kDefaultTypeface = "PingFang SC";
+   #else
     const char* const kFontNames[] =
     {
         "Microsoft YaHei UI", "DengXian", "SimHei", "SimSun",
         "KaiTi", "FangSong", "YouYuan", "LiSu"
     };
-    const int kNumFonts = static_cast<int> (sizeof (kFontNames) / sizeof (kFontNames[0]));
+    const char* const kDefaultTypeface = "Microsoft YaHei UI";
 
     const Lang::TextId kFontLabelIds[] =
     {
@@ -35,6 +46,8 @@ namespace
         Lang::TextId::fontSimSun, Lang::TextId::fontKaiTi, Lang::TextId::fontFangSong,
         Lang::TextId::fontYouYuan, Lang::TextId::fontLiSu
     };
+   #endif
+    const int kNumFonts = static_cast<int> (sizeof (kFontNames) / sizeof (kFontNames[0]));
 
     // 0 = 跟随皮肤（用 accent）
     const juce::uint32 kLyricColours[] =
@@ -256,14 +269,37 @@ namespace
             && static_cast<unsigned char> (bytes[0]) == 0xff
             && static_cast<unsigned char> (bytes[1]) == 0xfe)
         {
-           #if JUCE_WINDOWS
+            // UTF-16 LE（带 BOM）：手工按码元解码，Windows / macOS 行为一致
             const int count = (size - 2) / 2;
-            std::wstring wide (reinterpret_cast<const wchar_t*> (bytes + 2),
-                               static_cast<size_t> (juce::jmax (0, count)));
-            return juce::String (wide.c_str());
-           #else
-            return {};
-           #endif
+            juce::String wide;
+
+            for (int i = 0; i < count; ++i)
+            {
+                const juce::uint16 cu = static_cast<juce::uint16> (
+                    static_cast<juce::uint8> (bytes[2 + i * 2])
+                    | (static_cast<juce::uint16> (static_cast<juce::uint8> (bytes[3 + i * 2])) << 8));
+
+                if (cu >= 0xD800 && cu <= 0xDBFF && i + 1 < count)
+                {
+                    const juce::uint16 lo = static_cast<juce::uint16> (
+                        static_cast<juce::uint8> (bytes[4 + i * 2])
+                        | (static_cast<juce::uint16> (static_cast<juce::uint8> (bytes[5 + i * 2])) << 8));
+
+                    if (lo >= 0xDC00 && lo <= 0xDFFF)
+                    {
+                        const juce::uint32 cp = 0x10000u
+                            + (static_cast<juce::uint32> (cu - 0xD800) << 10)
+                            + static_cast<juce::uint32> (lo - 0xDC00);
+                        wide += juce::String::charToString (static_cast<juce::juce_wchar> (cp));
+                        ++i;
+                        continue;
+                    }
+                }
+
+                wide += juce::String::charToString (static_cast<juce::juce_wchar> (cu));
+            }
+
+            return wide;
         }
 
         if (juce::CharPointer_UTF8::isValidString (bytes, size))
@@ -277,6 +313,9 @@ namespace
             ::MultiByteToWideChar (936, 0, bytes, size, wide.data(), needed);
             return juce::String (wide.c_str());
         }
+       #elif JUCE_MAC
+        if (auto gbk = PlatformText::decodeGBK (bytes, size); gbk.isNotEmpty())
+            return gbk;
        #endif
 
         return juce::String::fromUTF8 (bytes, size);
@@ -939,7 +978,7 @@ juce::String LyricSyncEditor::uiTypefaceName() const
     const int idx = juce::jlimit (0, kNumFonts - 1, fontIndex);
 
     if (typefaceNeedsCjkFallback (idx))
-        return "Microsoft YaHei UI";
+        return kDefaultTypeface;
 
     return juce::String (kFontNames[idx]);
 }
@@ -1128,7 +1167,13 @@ void LyricSyncEditor::applyUiText (bool reloadDemoLyrics)
 
     fontBox.clear (juce::dontSendNotification);
     for (int i = 0; i < kNumFonts; ++i)
+    {
+       #if JUCE_MAC
+        fontBox.addItem (juce::String (kFontNames[i]), i + 1);     // Mac 直接显示字体名
+       #else
         fontBox.addItem (tr (kFontLabelIds[i]), i + 1);
+       #endif
+    }
     fontBox.setSelectedId (fontIndex + 1, juce::dontSendNotification);
 
     colourBox.clear (juce::dontSendNotification);
@@ -4315,7 +4360,7 @@ void LyricSyncEditor::drawText (juce::Graphics& g, juce::Rectangle<float> area,
     {
         // 拉丁字体 + 雅黑混排：拉丁字符用所选字体，汉字交给雅黑
         const juce::Font latin (juce::String (kFontNames[idx]), size, style);
-        const juce::Font cjk ("Microsoft YaHei UI", size, style);
+        const juce::Font cjk (kDefaultTypeface, size, style);
 
         int start = 0;
         bool curCJK = isCjkChar (text[0]);

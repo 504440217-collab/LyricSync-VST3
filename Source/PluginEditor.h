@@ -23,7 +23,11 @@ class ScaledLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
     float scale = 1.0f;
+   #if JUCE_MAC
+    juce::String typeface { "PingFang SC" };
+   #else
     juce::String typeface { "Microsoft YaHei UI" };
+   #endif
 
     /** 提示框（tooltip）用侧栏同款中文字体：默认无衬线字体没有汉字字形，会显示成方框。 */
     void drawTooltip (juce::Graphics& g, const juce::String& text,

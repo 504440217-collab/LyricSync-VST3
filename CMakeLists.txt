@@ -7,10 +7,21 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # 源码中的中文提示统一按 UTF-8 编译，避免 MSVC 用系统 ANSI 代码页解读
+# GCC 需要显式指定；Clang（macOS）默认就是 UTF-8，且不接受 -fexec-charset
 if(MSVC)
     add_compile_options(/utf-8)
-else()
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     add_compile_options(-finput-charset=UTF-8 -fexec-charset=UTF-8)
+endif()
+
+# macOS 默认：通用二进制（Apple Silicon + Intel），最低系统 11.0
+if(APPLE)
+    if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+        set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version" FORCE)
+    endif()
+    if(NOT CMAKE_OSX_ARCHITECTURES)
+        set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures" FORCE)
+    endif()
 endif()
 
 # -----------------------------------------------------------------------------
@@ -30,11 +41,22 @@ else()
     FetchContent_MakeAvailable(juce)
 endif()
 
+# 构建格式：Windows 仍只出 VST3 + Standalone；
+# macOS 额外增加 AU（.component），Logic Pro / GarageBand 只认 AU，不认 VST3
+set(LYRIC_FORMATS VST3 Standalone)
+set(LYRIC_AU_OPTS "")
+if(APPLE)
+    list(APPEND LYRIC_FORMATS AU)
+    list(APPEND LYRIC_AU_OPTS AU_MAIN_TYPE kAudioUnitType_Effect)
+endif()
+
 juce_add_plugin(LyricSync
     COMPANY_NAME                  "Muzi Audio Tool"
+    BUNDLE_ID                     "com.muziaudiotool.LyricSync"
     PLUGIN_MANUFACTURER_CODE      Muzy
     PLUGIN_CODE                   LySy
-    FORMATS                       VST3 Standalone
+    FORMATS                       ${LYRIC_FORMATS}
+    ${LYRIC_AU_OPTS}
     PRODUCT_NAME                  "LyricSync"
     DESCRIPTION                   "Timeline-synced lyrics display for DAWs"
     IS_SYNTH                      FALSE

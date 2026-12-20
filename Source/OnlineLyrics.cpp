@@ -18,6 +18,8 @@
  #ifndef WINHTTP_OPTION_IPV6_FAST_FALLBACK
   #define WINHTTP_OPTION_IPV6_FAST_FALLBACK 140
  #endif
+#elif JUCE_MAC
+ #include "PlatformText.h"
 #endif
 
 namespace OnlineLyrics
@@ -916,6 +918,9 @@ juce::String toSimplified (const juce::String& text)
                          nullptr, nullptr);
 
     return juce::String::fromUTF8 (result.data(), need);
+   #elif JUCE_MAC
+    // macOS 用系统 CoreFoundation 的 ICU 繁简变换；失败时原样返回
+    return PlatformText::toSimplified (text);
    #else
     return text;
    #endif

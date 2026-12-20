@@ -1,0 +1,44 @@
+name: Build VST3 + AU (macOS)
+
+# 在 GitHub 免费托管的 macOS runner 上编译：
+# 仓库 -> Actions -> Build VST3 + AU (macOS) -> Run workflow -> 下载 artifact。
+# Windows 工作流（build-windows.yml）不受影响，两个平台各自独立。
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - '**.md'
+      - 'preview/**'
+      - 'examples/**'
+
+jobs:
+  build-macos:
+    runs-on: macos-14       # Apple Silicon runner，交叉编译出 arm64 + x86_64 通用二进制
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: |
+          cmake --version
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Release
+        run: cmake --build build --config Release --parallel 4 --target LyricSync_All
+
+      - name: Show artefacts
+        run: |
+          find build/LyricSync_artefacts/Release -maxdepth 2 -type d
+          file "build/LyricSync_artefacts/Release/Standalone/LyricSync.app/Contents/MacOS/LyricSync" || true
+
+      - name: Upload VST3 + AU + Standalone
+        uses: actions/upload-artifact@v4
+        with:
+          name: LyricSync-macOS-Universal
+          if-no-files-found: error
+          path: |
+            build/LyricSync_artefacts/Release/VST3/LyricSync.vst3
+            build/LyricSync_artefacts/Release/AU/LyricSync.component
+            build/LyricSync_artefacts/Release/Standalone/LyricSync.app

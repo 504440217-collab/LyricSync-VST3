@@ -4,6 +4,8 @@
 
 #if JUCE_WINDOWS
  #include <windows.h>
+#elif JUCE_MAC
+ #include "PlatformText.h"
 #endif
 
 namespace
@@ -186,6 +188,9 @@ namespace
             ::MultiByteToWideChar (936, 0, text, size, wide.data(), needed);
             return juce::String (wide.c_str());
         }
+       #elif JUCE_MAC
+        if (auto gbk = PlatformText::decodeGBK (text, size); gbk.isNotEmpty())
+            return gbk;
        #endif
 
         return juce::String::fromUTF8 (text, size);
@@ -261,6 +266,16 @@ namespace
 
             int cjkGbk = 0;
             const auto gbkText = runsFromWide (juce::String (w.c_str()), cjkGbk);
+
+            if (cjkGbk > cjkWide)
+                return gbkText;
+        }
+       #elif JUCE_MAC
+        if (auto gbk = PlatformText::decodeGBK (reinterpret_cast<const char*> (bytes), size);
+            gbk.isNotEmpty())
+        {
+            int cjkGbk = 0;
+            const auto gbkText = runsFromWide (gbk, cjkGbk);
 
             if (cjkGbk > cjkWide)
                 return gbkText;

@@ -121,6 +121,24 @@ cmake --build build --config Release --parallel
 > macOS / Linux：`FORMATS` 中已含 Standalone；把生成器换成 Xcode / Ninja 即可，
 > VST3 在 macOS 上生成 `.vst3` bundle。
 
+### macOS 构建（VST3 + AU + Standalone）
+
+Windows 的构建方式、产物位置全部保持不变；macOS 版本是同一套源码按平台条件编译得到的：
+
+- 本机（需 Xcode Command Line Tools + CMake）：运行 `./build-macos.sh`
+- 没有 Mac：把工程推到 GitHub，Actions 里选 **Build VST3 + AU (macOS)**（`.github/workflows/build-macos.yml`）下载 artifact
+
+默认编成 **arm64 + x86_64 通用二进制**，最低系统 macOS 11.0。产物：
+
+```
+build-macos/LyricSync_artefacts/Release/VST3/LyricSync.vst3        ← Cubase / FL / REAPER / Live 等
+build-macos/LyricSync_artefacts/Release/AU/LyricSync.component     ← Logic Pro / GarageBand 专用（AU）
+build-macos/LyricSync_artefacts/Release/Standalone/LyricSync.app   ← 独立程序
+```
+
+安装位置：VST3 → `~/Library/Audio/Plug-Ins/VST3/`，AU → `~/Library/Audio/Plug-Ins/Components/`。
+本工程产出的是**未签名/未公证**的构建；分发前请自行用开发者证书签名并公证，否则 Gatekeeper 会拦截。
+
 ---
 
 ## 四、安装与使用
