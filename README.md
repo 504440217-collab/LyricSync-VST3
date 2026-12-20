@@ -125,8 +125,11 @@ cmake --build build --config Release --parallel
 
 Windows 的构建方式、产物位置全部保持不变；macOS 版本是同一套源码按平台条件编译得到的：
 
-- 本机（需 Xcode Command Line Tools + CMake）：运行 `./build-macos.sh`
+- 本机（需 Xcode Command Line Tools + CMake）：运行 `./build-macos.sh`（会自动拉取 JUCE 并打 `tools/patch_juce_macos15.py` 补丁）
 - 没有 Mac：把工程推到 GitHub，Actions 里选 **Build VST3 + AU (macOS)**（`.github/workflows/build-macos.yml`）下载 artifact
+
+> 补丁原因：JUCE 7.0.12 的 `createNSWindowSnapshot()` 调用了 macOS 15 SDK 已移除的 `CGWindowListCreateImage`；
+> 本插件不用窗口截图，补丁让它返回空图像即可编译通过，Windows 不受影响。
 
 默认编成 **arm64 + x86_64 通用二进制**，最低系统 macOS 11.0。产物：
 
