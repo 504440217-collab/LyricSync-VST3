@@ -14,7 +14,9 @@ on:
 
 jobs:
   build-macos:
-    runs-on: macos-14       # Apple Silicon runner，交叉编译出 arm64 + x86_64 通用二进制
+    # 注：macos-14 (arm64) 在本账号下报 "configuration not supported"，改用 Intel runner；
+    # CMAKE_OSX_ARCHITECTURES="arm64;x86_64" 仍会交叉编出 Apple Silicon 切片
+    runs-on: macos-13
 
     steps:
       - name: Checkout
