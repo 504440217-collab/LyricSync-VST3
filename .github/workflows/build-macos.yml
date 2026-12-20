@@ -22,18 +22,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Fetch JUCE 7.0.12
+        run: |
+          git clone --depth 1 --branch 7.0.12 https://github.com/juce-framework/JUCE.git third_party/JUCE
+
+      - name: Patch JUCE for macOS 15 SDK (CGWindowListCreateImage unavailable)
+        run: python3 tools/patch_juce_macos15.py third_party/JUCE
+
       - name: Configure
         run: |
           cmake --version
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$GITHUB_WORKSPACE/third_party/JUCE"
 
       - name: Build Release
-        run: cmake --build build --config Release --parallel 4 --target LyricSync_All
+        run: cmake --build build --config Release --parallel 3 --target LyricSync_All
 
       - name: Show artefacts
         run: |
           find build/LyricSync_artefacts/Release -maxdepth 2 -type d
-          file "build/LyricSync_artefacts/Release/Standalone/LyricSync.app/Contents/MacOS/LyricSync" || true
+          lipo -info "build/LyricSync_artefacts/Release/Standalone/LyricSync.app/Contents/MacOS/LyricSync" || true
 
       - name: Upload VST3 + AU + Standalone
         uses: actions/upload-artifact@v4
